@@ -143,7 +143,7 @@ Here's an example of using `httplog` together with the [httpsnoop](https://githu
    import (
         "net/http"
         "github.com/felixge/httpsnoop" 
-	"github.com/graygnuorg/go-httplog"
+        "github.com/graygnuorg/go-httplog"
    )
 
    // Listener address.
@@ -157,7 +157,7 @@ Here's an example of using `httplog` together with the [httpsnoop](https://githu
    }
 
    func (m *Metrics) Listen() string {
-	return ListenAddress
+        return ListenAddress
    }
 
    func (m *Metrics) Ident() string {
