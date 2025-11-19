@@ -201,7 +201,7 @@ func (hl *Logger) OpenFile(name string) (err error) {
 //   %p            The canonical port of the server serving the request, as reported by Metrics.Listen().
 //   %q            The query string (prepended with a ? if a query string exists, otherwise an empty string).
 //   %r            First line of request.
-//   %R            Name of the handler generating the response, as returned by Metrics.Handler()
+//   %R            Name of the handler generating the response, as returned by Metrics.Handler().
 //   %s, %>s       Response status, as returned by Metrics.Status()
 //   %t            Time the request was received, in the format [02/Jan/2016:15:04:05 -0700].
 //   %{FORMAT}t    Time the request was received, in the form given by strftime(3) FORMAT.
