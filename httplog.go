@@ -253,7 +253,11 @@ func (hl *Logger) Parse(format string) {
 		}
 
 		if advance == 0 {
-			token = data[:n]
+			if n == 0 {
+				token = nil
+			} else {
+				token = data[:n]
+			}
 			advance = n
 		}
 		if advance == len(data) {
@@ -290,7 +294,7 @@ func (hl *Logger) LogAtTime(r *http.Request, m Metrics, t time.Time) {
 	hl.mutex.Lock()
 	defer hl.mutex.Unlock()
 	hl.endTime = t
-	if hl.output == nil {
+	if hl.output == nil || len(hl.segments) == 0 {
 		return
 	}
 	for _, s := range hl.segments {
