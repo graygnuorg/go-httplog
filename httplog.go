@@ -93,12 +93,17 @@ type Logger struct {
 	endTime		time.Time
 	segments	[]segment
 	trustedNet	[]*net.IPNet
+	// Name of the Forwarded header.
+	ForwardedHeader	string
 }
 
 // Return a new HTTP logger.  Format is the log format to use.  Trustedlist is a list of IP addresses or CIDRs,
-// that are considered trusted for the purpose of parsing the X-Forwarded-For header.
-func New(format string, trustedlist []string) *Logger {
-	hl :=  &Logger{mutex: sync.Mutex{}, timeFmt: make(map[string]*strftime.Strftime)}
+// that are considered trusted for the purpose of parsing the forwardedHeader (X-Forwarded-For or the like).
+func NewWithForwardedHeader(format string, trustedlist []string, forwardedHeader string) *Logger {
+	hl :=  &Logger{mutex: sync.Mutex{},
+		timeFmt: make(map[string]*strftime.Strftime),
+		ForwardedHeader: forwardedHeader,
+	}
 	hl.Parse(format)
 	hl.trustedNet = []*net.IPNet{}
 	for _, ips := range trustedlist {
@@ -115,6 +120,15 @@ func New(format string, trustedlist []string) *Logger {
 		hl.trustedNet = append(hl.trustedNet, cidr)
 	}
 	return hl
+}
+
+// Default name of the ForwardedFor header.
+const DefaultForwardedHeader = `X-Forwarded-For`
+
+// Return a new HTTP logger.  Format is the log format to use.  Trustedlist is a list of IP addresses or CIDRs,
+// that are considered trusted for the purpose of parsing the `X-Forwarded-For` header.
+func New(format string, trustedlist []string) *Logger {
+	return NewWithForwardedHeader(format, trustedlist, DefaultForwardedHeader)
 }
 
 func (hl *Logger) close() {
@@ -328,23 +342,26 @@ func (hl *Logger) isTrustedIP(ips string) bool {
 	return false
 }
 
-func (hl *Logger) requestGetRemoteIP(r *http.Request) string {
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff != "" {
-		iplist := strings.Split(xff, ",")
-		slices.Reverse(iplist)
-		for _, ip := range iplist {
-			ip = strings.TrimSpace(ip)
-			if ! hl.isTrustedIP(ip) {
-				return ip
+// Return remote IP address, obtained from the ForwardedHeader value.
+func (hl *Logger) GetRemoteIP(r *http.Request) string {
+	remoteip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		remoteip = r.RemoteAddr
+	}
+	if err == nil && hl.isTrustedIP(remoteip) {
+		xff := r.Header.Get(hl.ForwardedHeader)
+		if xff != "" {
+			iplist := strings.Split(xff, ",")
+			slices.Reverse(iplist)
+			for _, ip := range iplist {
+				ip = strings.TrimSpace(ip)
+				if ! hl.isTrustedIP(ip) {
+					return ip
+				}
 			}
 		}
 	}
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		ip = r.RemoteAddr
-	}
-	return ip
+	return remoteip
 }
 
 func (hl *Logger) addFormat(c byte, q string) {
@@ -361,7 +378,7 @@ func (hl *Logger) addFormat(c byte, q string) {
 			}
 		} else {
 			segm.form = func(w io.Writer, r *http.Request, m Metrics) {
-				fmt.Fprint(w, hl.requestGetRemoteIP(r))
+				fmt.Fprint(w, hl.GetRemoteIP(r))
 			}
 		}
 
